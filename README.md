@@ -159,7 +159,11 @@ src/
 
 ## Deployment
 
-### Deploy to Vercel
+### Live Site
+
+The app is deployed at [qrevents-weld.vercel.app](https://qrevents-weld.vercel.app).
+
+### Deploy Your Own
 
 1. Push your repo to GitHub.
 2. Go to [vercel.com](https://vercel.com) and import the repository.
