@@ -5,39 +5,44 @@ import Link from "next/link";
 export default async function Home() {
   const supabase = await createClient();
 
-  // 1. Fetch published events with organizers
-  const { data: events } = await supabase
-    .from("events")
-    .select("*, profiles(full_name)")
-    .eq("is_published", true)
-    .order("event_date", { ascending: true });
+  // Batch 1: fetch events, user, and ticket counts in parallel
+  const [eventsResult, userResult, ticketCountsResult] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id, title, description, location, event_date, capacity, organizer_id, profiles(full_name)")
+      .eq("is_published", true)
+      .order("event_date", { ascending: true }),
+    supabase.auth.getUser(),
+    supabase.from("active_ticket_counts").select("*"),
+  ]);
 
-  // 2. Fetch current user and registration context
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: events } = eventsResult;
+  const { data: { user } } = userResult;
+  const { data: ticketCountsData } = ticketCountsResult;
+
   let registeredEventIds: number[] = [];
   let userProfile = null;
 
   if (user) {
-    const { data: tickets } = await supabase
-      .from("tickets")
-      .select("event_id")
-      .eq("attendee_id", user.id)
-      .eq("status", "active");
+    // Batch 2: fetch user's tickets and profile in parallel
+    const [ticketsResult, profileResult] = await Promise.all([
+      supabase
+        .from("tickets")
+        .select("event_id")
+        .eq("attendee_id", user.id)
+        .eq("status", "active"),
+      supabase
+        .from("profiles")
+        .select("id, role, full_name")
+        .eq("id", user.id)
+        .single(),
+    ]);
 
-    if (tickets) {
-      registeredEventIds = tickets.map((t) => Number(t.event_id));
+    if (ticketsResult.data) {
+      registeredEventIds = ticketsResult.data.map((t) => Number(t.event_id));
     }
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .single();
-    userProfile = profile;
+    userProfile = profileResult.data;
   }
-
-  // 3. Fetch ticket sales counts via SECURITY DEFINER RPC (bypasses RLS)
-  const { data: ticketCountsData } = await supabase.rpc("count_active_tickets");
 
   const ticketCounts: Record<number, number> = {};
   if (ticketCountsData) {
@@ -153,7 +158,7 @@ export default async function Home() {
         </p>
 
         <EventListClient
-          initialEvents={events || []}
+          initialEvents={(events as any) || []}
           registeredEventIds={registeredEventIds}
           userProfile={userProfile}
           ticketCounts={ticketCounts}

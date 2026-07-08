@@ -22,24 +22,23 @@ export default async function OrganizerDashboard() {
     redirect("/dashboard/attendee");
   }
 
-  // Fetch events created by this organizer
-  const { data: events } = await supabase
-    .from("events")
-    .select("*")
-    .eq("organizer_id", user.id)
-    .order("created_at", { ascending: false });
+  // Fetch events, profile check, and ticket counts in parallel
+  const [eventsResult, ticketCountsResult] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id, title, description, location, event_date, capacity, is_published, created_at")
+      .eq("organizer_id", user.id)
+      .order("created_at", { ascending: false }),
+    supabase.from("active_ticket_counts").select("*"),
+  ]);
 
-  // Fetch count of active tickets for all events created by this organizer
-  const { data: tickets } = await supabase
-    .from("tickets")
-    .select("event_id")
-    .eq("status", "active");
+  const { data: events } = eventsResult;
+  const { data: ticketCountsData } = ticketCountsResult;
 
   const ticketCounts: Record<number, number> = {};
-  if (tickets) {
-    tickets.forEach((ticket) => {
-      const eventId = Number(ticket.event_id);
-      ticketCounts[eventId] = (ticketCounts[eventId] || 0) + 1;
+  if (ticketCountsData) {
+    (ticketCountsData as { event_id: number; count: number }[]).forEach((row) => {
+      ticketCounts[Number(row.event_id)] = Number(row.count);
     });
   }
 

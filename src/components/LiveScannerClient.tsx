@@ -65,7 +65,8 @@ export default function LiveScannerClient({
           )
         `)
         .eq("event_id", eventId)
-        .order("registered_at", { ascending: false });
+        .order("registered_at", { ascending: false })
+        .limit(500);
 
       if (!error && data) {
         setTickets(data as any);

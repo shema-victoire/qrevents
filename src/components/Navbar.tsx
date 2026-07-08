@@ -12,7 +12,7 @@ export async function Navbar() {
   if (user) {
     const { data } = await supabase
       .from("profiles")
-      .select("*")
+      .select("id, role, full_name")
       .eq("id", user.id)
       .single();
     profile = data;

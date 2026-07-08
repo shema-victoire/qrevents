@@ -124,27 +124,27 @@ CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
--- RPC function to count active tickets per event (bypasses RLS for landing page)
-CREATE OR REPLACE FUNCTION public.count_active_tickets()
-RETURNS TABLE(event_id BIGINT, count BIGINT)
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  RETURN QUERY
-  SELECT t.event_id, COUNT(*)::BIGINT
-  FROM public.tickets t
-  WHERE t.status = 'active'
-  GROUP BY t.event_id;
-END;
-$$;
+-- View: active ticket counts per event (bypasses RLS via security_invoker=false)
+-- Requires PostgreSQL 15+ (all Supabase projects)
+-- Counts both 'active' and 'used' tickets (all non-cancelled registrations)
+DROP VIEW IF EXISTS public.active_ticket_counts CASCADE;
+CREATE VIEW public.active_ticket_counts WITH (security_invoker = false) AS
+SELECT t.event_id, COUNT(*)::BIGINT as count
+FROM public.tickets t
+WHERE t.status IN ('active', 'used')
+GROUP BY t.event_id;
+
+GRANT SELECT ON public.active_ticket_counts TO anon, authenticated;
 
 -- Performance Indexes
-CREATE INDEX IF NOT EXISTS idx_events_organizer    ON public.events(organizer_id);
-CREATE INDEX IF NOT EXISTS idx_events_date         ON public.events(event_date DESC);
-CREATE INDEX IF NOT EXISTS idx_tickets_event       ON public.tickets(event_id);
-CREATE INDEX IF NOT EXISTS idx_tickets_attendee    ON public.tickets(attendee_id);
-CREATE INDEX IF NOT EXISTS idx_tickets_code        ON public.tickets(ticket_code);
-CREATE INDEX IF NOT EXISTS idx_checkins_ticket     ON public.checkins(ticket_id);
-CREATE INDEX IF NOT EXISTS idx_checkins_scanned_at ON public.checkins(scanned_at DESC);
+CREATE INDEX IF NOT EXISTS idx_events_organizer        ON public.events(organizer_id);
+CREATE INDEX IF NOT EXISTS idx_events_date             ON public.events(event_date DESC);
+CREATE INDEX IF NOT EXISTS idx_events_published_date   ON public.events(is_published, event_date DESC);
+CREATE INDEX IF NOT EXISTS idx_tickets_event           ON public.tickets(event_id);
+CREATE INDEX IF NOT EXISTS idx_tickets_attendee        ON public.tickets(attendee_id);
+CREATE INDEX IF NOT EXISTS idx_tickets_code            ON public.tickets(ticket_code);
+CREATE INDEX IF NOT EXISTS idx_tickets_event_status    ON public.tickets(event_id, status);
+CREATE INDEX IF NOT EXISTS idx_tickets_attendee_status ON public.tickets(attendee_id, status);
+CREATE INDEX IF NOT EXISTS idx_tickets_status_event    ON public.tickets(status, event_id);
+CREATE INDEX IF NOT EXISTS idx_checkins_ticket         ON public.checkins(ticket_id);
+CREATE INDEX IF NOT EXISTS idx_checkins_scanned_at     ON public.checkins(scanned_at DESC);
