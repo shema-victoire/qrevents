@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#c84a31"/>
+  <text x="32" y="45" font-family="system-ui, sans-serif" font-size="38" font-weight="800" fill="#fff" text-anchor="middle" letter-spacing="-1">Q</text>
+  <rect x="42" y="40" width="5" height="5" rx="1" fill="#c4903a"/>
+  <rect x="42" y="46" width="5" height="5" rx="1" fill="#c4903a"/>
+  <rect x="48" y="40" width="5" height="5" rx="1" fill="#c4903a"/>
+  <rect x="48" y="46" width="5" height="5" rx="1" fill="#c4903a"/>
+</svg>

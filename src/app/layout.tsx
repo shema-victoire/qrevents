@@ -13,6 +13,7 @@ const outfit = Outfit({
 export const metadata: Metadata = {
   title: "QRevents - Real-time QR Event Platform",
   description: "Seamless event organization, ticket purchasing, and live-updating check-in dashboard.",
+  icons: [{ rel: "icon", url: "/favicon.svg", type: "image/svg+xml" }],
 };
 
 export default function RootLayout({
