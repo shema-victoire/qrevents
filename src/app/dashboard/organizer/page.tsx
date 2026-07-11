@@ -29,7 +29,7 @@ export default async function OrganizerDashboard() {
       .select("id, title, description, location, event_date, capacity, is_published, created_at")
       .eq("organizer_id", user.id)
       .order("created_at", { ascending: false }),
-    supabase.from("active_ticket_counts").select("*"),
+    supabase.rpc("get_active_ticket_counts"),
   ]);
 
   const { data: events } = eventsResult;

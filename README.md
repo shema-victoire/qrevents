@@ -76,23 +76,11 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. You will se
 
 ### Step 6: Create your first user
 
-This app does not have a public sign-up page (users register via the login page). To get started:
+You can sign up directly from the app:
 
-1. Go to **Authentication > Users** in the Supabase dashboard.
-2. Click **Add User** and enter an email + password.
-3. Then go to the **SQL Editor** and run this to give the user a profile and make them an organizer:
-
-```sql
-INSERT INTO public.profiles (id, email, full_name, role)
-VALUES (
-  '<the-user-uuid-from-the-auth-users-table>',
-  'admin@example.com',
-  'Admin',
-  'organizer'
-);
-```
-
-Now you can sign in at `http://localhost:3000/login` with that email and password.
+1. Go to [http://localhost:3000/login](http://localhost:3000/login).
+2. Click **Sign Up**, enter an email + password, and select **organizer** as your role.
+3. You'll be redirected to the organizer dashboard after signing in.
 
 ---
 
@@ -103,7 +91,7 @@ The full schema lives in `supabase/schema.sql`. It includes:
 - **4 tables**: `profiles`, `events`, `tickets`, `checkins`
 - **Row Level Security (RLS)** policies on every table
 - **Automatic profile creation** trigger (fires when a new user signs up via Auth)
-- **`active_ticket_counts` view** (bypasses RLS so the landing page can show accurate counts)
+- **`get_active_ticket_counts()` RPC function** (bypasses RLS so the landing page can show accurate counts)
 - **Composite indexes** for query performance
 
 To apply it, open your Supabase **SQL Editor**, paste the file contents, and run.
@@ -189,10 +177,10 @@ SELECT table_name FROM information_schema.tables WHERE table_schema = 'public';
 If you see errors like "new row violates row-level security policy", the RLS policies are working correctly but the user does not have permission. Common fixes:
 
 - Make sure the user has a `profiles` row (the trigger should create one on sign-up, but if you created the user manually you need to insert it yourself).
-- The `active_ticket_counts` view uses `security_invoker = false` to bypass RLS. If counts still show 0, verify the view exists:
+- The `get_active_ticket_counts()` function uses `SECURITY DEFINER` to bypass RLS. If counts still show 0, verify the function exists:
 
 ```sql
-SELECT * FROM public.active_ticket_counts;
+SELECT * FROM public.get_active_ticket_counts();
 ```
 
 ### Realtime not updating the scanner

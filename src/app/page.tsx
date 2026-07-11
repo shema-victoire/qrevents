@@ -13,7 +13,7 @@ export default async function Home() {
       .eq("is_published", true)
       .order("event_date", { ascending: true }),
     supabase.auth.getUser(),
-    supabase.from("active_ticket_counts").select("*"),
+    supabase.rpc("get_active_ticket_counts"),
   ]);
 
   const { data: events } = eventsResult;

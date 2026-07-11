@@ -59,7 +59,7 @@ CREATE POLICY "Allow users to update own profile" ON public.profiles
 
 -- 2. Events Policies
 CREATE POLICY "Allow read events" ON public.events
-  FOR SELECT TO authenticated USING (is_published = true OR auth.uid() = organizer_id);
+  FOR SELECT USING (is_published = true OR auth.uid() = organizer_id);
 
 CREATE POLICY "Allow organizers to create events" ON public.events
   FOR INSERT TO authenticated WITH CHECK (
@@ -103,6 +103,11 @@ CREATE POLICY "Allow insert checkins" ON public.checkins
     EXISTS (SELECT 1 FROM public.tickets t JOIN public.events e ON t.event_id = e.id WHERE t.id = checkins.ticket_id AND e.organizer_id = auth.uid())
   );
 
+CREATE POLICY "Allow organizers to delete checkins" ON public.checkins
+  FOR DELETE USING (
+    EXISTS (SELECT 1 FROM public.tickets t JOIN public.events e ON t.event_id = e.id WHERE t.id = checkins.ticket_id AND e.organizer_id = auth.uid())
+  );
+
 -- Create automatic profile creation function and trigger
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger AS $$
@@ -116,7 +121,7 @@ BEGIN
   );
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- Check if trigger exists before creating it
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
@@ -124,17 +129,21 @@ CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
--- View: active ticket counts per event (bypasses RLS via security_invoker=false)
--- Requires PostgreSQL 15+ (all Supabase projects)
+-- Function: active ticket counts per event (SECURITY DEFINER to bypass RLS for public stats)
 -- Counts both 'active' and 'used' tickets (all non-cancelled registrations)
-DROP VIEW IF EXISTS public.active_ticket_counts CASCADE;
-CREATE VIEW public.active_ticket_counts WITH (security_invoker = false) AS
-SELECT t.event_id, COUNT(*)::BIGINT as count
-FROM public.tickets t
-WHERE t.status IN ('active', 'used')
-GROUP BY t.event_id;
+CREATE OR REPLACE FUNCTION public.get_active_ticket_counts()
+RETURNS TABLE(event_id BIGINT, count BIGINT)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT t.event_id, COUNT(*)::BIGINT as count
+  FROM public.tickets t
+  WHERE t.status IN ('active', 'used')
+  GROUP BY t.event_id;
+$$;
 
-GRANT SELECT ON public.active_ticket_counts TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_active_ticket_counts() TO anon, authenticated;
 
 -- Performance Indexes
 CREATE INDEX IF NOT EXISTS idx_events_organizer        ON public.events(organizer_id);
